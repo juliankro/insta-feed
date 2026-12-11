@@ -1,0 +1,138 @@
+/* insta-feed embed – alle Farben/Abstände über CSS-Variablen anpassbar */
+.igf {
+  --igf-gap: 10px;
+  --igf-radius: 4px;
+  --igf-ratio: 4 / 5;
+  --igf-placeholder: #edebe7;
+  --igf-shine: #f5f3f0;
+  --igf-overlay: 58, 46, 40;   /* RGB, wird mit Transparenz gemischt */
+  --igf-text: #faf8f5;
+  --igf-focus: #8f7d6e;
+
+  display: grid;
+  grid-template-columns: repeat(var(--igf-cols, 4), minmax(0, 1fr));
+  gap: var(--igf-gap);
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  font: inherit;
+  text-align: left;
+}
+
+@media (max-width: 600px) {
+  .igf {
+    --igf-gap: 6px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.igf-tile {
+  position: relative;
+  display: block;
+  aspect-ratio: var(--igf-ratio);
+  overflow: hidden;
+  border-radius: var(--igf-radius);
+  background: var(--igf-placeholder);
+  color: var(--igf-text);
+  text-decoration: none;
+  isolation: isolate;
+}
+
+.igf-tile:focus-visible {
+  outline: 2px solid var(--igf-focus);
+  outline-offset: 3px;
+}
+
+.igf-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transform: scale(1.02);
+  transition: opacity 0.6s ease, transform 1.2s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.igf-tile.is-loaded .igf-img {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* Overlay mit Datum und Bildunterschrift */
+.igf-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 18px 16px;
+  background: linear-gradient(to top,
+    rgba(var(--igf-overlay), 0.82) 0%,
+    rgba(var(--igf-overlay), 0.35) 45%,
+    rgba(var(--igf-overlay), 0) 75%);
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+
+.igf-date {
+  font-size: 0.62rem;
+  letter-spacing: 2.5px;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+
+.igf-caption {
+  font-size: 0.85rem;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  transform: translateY(6px);
+  transition: transform 0.45s ease;
+}
+
+@media (hover: hover) {
+  .igf-tile:hover .igf-img,
+  .igf-tile:focus-visible .igf-img { transform: scale(1.05); }
+  .igf-tile:hover .igf-overlay,
+  .igf-tile:focus-visible .igf-overlay { opacity: 1; }
+  .igf-tile:hover .igf-caption,
+  .igf-tile:focus-visible .igf-caption { transform: none; }
+}
+
+/* Video- / Karussell-Symbol */
+.igf-badge {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 1;
+  display: flex;
+  color: #fff;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.45));
+  pointer-events: none;
+}
+
+/* Platzhalter während des Ladens */
+.igf-skeleton {
+  background: linear-gradient(100deg,
+    var(--igf-placeholder) 30%, var(--igf-shine) 50%, var(--igf-placeholder) 70%);
+  background-size: 300% 100%;
+  animation: igf-shimmer 1.6s ease-in-out infinite;
+}
+
+@keyframes igf-shimmer {
+  from { background-position: 100% 0; }
+  to   { background-position: 0 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .igf-img,
+  .igf-overlay,
+  .igf-caption { transition: none; }
+  .igf-tile:hover .igf-img,
+  .igf-tile:focus-visible .igf-img { transform: none; }
+  .igf-skeleton { animation: none; }
+}

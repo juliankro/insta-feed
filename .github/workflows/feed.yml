@@ -1,0 +1,75 @@
+name: Instagram-Feed aktualisieren
+
+on:
+  schedule:
+    # Täglich 05:17 UTC (≈ 6/7 Uhr deutscher Zeit). Montags zusätzlich Tokens erneuern.
+    - cron: '17 5 * * 0,2-6'
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+    inputs:
+      refresh_tokens:
+        description: 'Instagram-Tokens jetzt erneuern'
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  # Erneuert die Long-lived Tokens (laufen sonst nach 60 Tagen ab) und hält den
+  # Zeitplan aktiv (GitHub pausiert Cron-Workflows nach 60 Tagen ohne Aktivität).
+  # Ein Fehler hier färbt den Lauf rot (→ Mail), blockiert aber nicht das Feed-Update.
+  refresh:
+    if: github.event.schedule == '17 5 * * 1' || inputs.refresh_tokens
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Tokens erneuern
+        run: node scripts/refresh-token.mjs
+        env:
+          GH_TOKEN: ${{ secrets.GH_SECRETS_PAT }}
+          IG_TOKEN_NURMITLIEBE: ${{ secrets.IG_TOKEN_NURMITLIEBE }}
+          IG_TOKEN_FOTOGRAFIE: ${{ secrets.IG_TOKEN_FOTOGRAFIE }}
+      - name: Zeitplan aktiv halten
+        if: always()
+        run: gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/feed.yml/enable"
+        env:
+          GH_TOKEN: ${{ secrets.GH_SECRETS_PAT }}
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - name: Posts und Bilder holen
+        run: node scripts/fetch.mjs
+        env:
+          IG_TOKEN_NURMITLIEBE: ${{ secrets.IG_TOKEN_NURMITLIEBE }}
+          IG_TOKEN_FOTOGRAFIE: ${{ secrets.IG_TOKEN_FOTOGRAFIE }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
